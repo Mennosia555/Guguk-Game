@@ -11,7 +11,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Check IPA contents
+        run: |
+          echo "IPA SIZE:"
+          ls -lh GugukGame.ipa
 
+          echo "APP CONTENTS:"
+          du -ah Payload | sort -h | tail -20
+
+          echo "IPA FILE LIST:"
+          unzip -l GugukGame.ipa
       - name: Build IPA
         run: |
           chmod +x build.sh
