@@ -1,0 +1,19 @@
+{
+  "rules": {
+    "presence": {
+      "$uid": { ".read": "auth != null", ".write": "auth != null && auth.uid === $uid" }
+    },
+    "matches": {
+      "$matchId": {
+        "rt": {
+          "$seat": {
+            ".read": "auth != null && root.child('matchPlayers').child($matchId).child(auth.uid).exists()",
+            ".write": "auth != null && root.child('matchPlayers').child($matchId).child(auth.uid).val() == $seat",
+            "$msg": { ".validate": "newData.val().length < 12000" }
+          }
+        }
+      }
+    },
+    "matchPlayers": { ".read": false, ".write": false }
+  }
+}

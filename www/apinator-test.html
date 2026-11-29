@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Guguk Game — Apinator Connection Test</title>
+<style>body{margin:0;background:#101114;color:#eee;font:16px system-ui;display:grid;place-items:center;min-height:100vh}.card{width:min(680px,90vw);background:#1a1c21;border:1px solid #343740;border-radius:16px;padding:24px}h1{margin-top:0}#status{padding:12px;border-radius:9px;background:#292c33;margin:16px 0}button{background:#eee;color:#111;border:0;border-radius:8px;padding:11px 16px;font-weight:700;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c0d10;padding:12px;border-radius:8px;max-height:240px;overflow:auto}.muted{color:#aaa;font-size:14px}</style></head>
+<body><main class="card"><h1>Guguk Game · Apinator test</h1><p class="muted">This checks whether this browser can connect to your Apinator EU app. It does not start matchmaking or send gameplay data.</p><div id="status">Loading Apinator SDK…</div><button id="connect">Connect / reconnect</button> <button id="disconnect">Disconnect</button><h3>Connection log</h3><pre id="log"></pre><p class="muted">For the dashboard test, keep this page open, then send the test event to channel <b>guguk-game-connection-test</b>. Never put the App Secret in this page.</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@apinator/client@2.3.0/dist/apinator.min.js"></script>
+<script>
+(() => {
+ const APP_KEY='app_7b7e843d8e86520ba48e2e08ee6ca53108a8992f';
+ const CLUSTER='eu'; const CHANNEL='guguk-game-connection-test';
+ const status=document.getElementById('status'), logEl=document.getElementById('log'); let client=null;
+ function log(s){const t=new Date().toLocaleTimeString();logEl.textContent=`[${t}] ${s}\n`+logEl.textContent;}
+ function connect(){
+  if(typeof window.Apinator!=='function'){status.textContent='SDK did not load. Check your internet connection and reload.';log('Apinator SDK global was not found.');return;}
+  try{
+   if(client){try{client.disconnect()}catch(e){}}
+   client=new window.Apinator({appKey:APP_KEY,cluster:CLUSTER});
+   client.bind('state_change',({previous,current})=>{status.textContent='Connection: '+current;log(`${previous} → ${current}`)});
+   client.connect();
+   const ch=client.subscribe(CHANNEL);
+   ch.bind('guguk-test-event',data=>log('Received dashboard test event: '+JSON.stringify(data)));
+   status.textContent='Connecting to Apinator EU…'; log('Connecting and subscribing to '+CHANNEL);
+  }catch(e){status.textContent='Connection setup failed';log(String(e));}
+ }
+ document.getElementById('connect').onclick=connect;
+ document.getElementById('disconnect').onclick=()=>{if(client){client.disconnect();status.textContent='Disconnected';log('Disconnected by user.')}};
+ connect();
+})();
+</script></body></html>

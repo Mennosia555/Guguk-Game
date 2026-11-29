@@ -1,0 +1,90 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- private cloud save: only the owner ----
+    match /users/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+                            && request.resource.data.save is string
+                            && request.resource.data.save.size() < 500000;
+    }
+
+    // ---- friends system ----
+
+    // Public profile (opt-in). Any signed-in player can read; only the owner can write.
+    // Contains name/level/stats only. Never the email and never the save.
+    match /profiles/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+                            && request.resource.data.name is string
+                            && request.resource.data.name.size() <= 20
+                            && request.resource.data.p is string
+                            && request.resource.data.p.size() < 8000;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Friend code -> uid lookup. Anyone signed in can look a code up (get only, no listing).
+    match /codes/{code} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null
+                    && code.matches('[A-Z0-9]{6}')
+                    && request.resource.data.uid == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
+    // Friend requests. Document id = <toUid>_<fromUid>.
+    match /requests/{rid} {
+      allow read, delete: if request.auth != null
+                          && (request.auth.uid == resource.data.from || request.auth.uid == resource.data.to);
+      allow create, update: if request.auth != null
+                            && request.resource.data.from == request.auth.uid
+                            && request.resource.data.to is string
+                            && request.resource.data.to != request.auth.uid
+                            && rid == request.resource.data.to + '_' + request.auth.uid
+                            && request.resource.data.fromName is string
+                            && request.resource.data.fromName.size() <= 20;
+    }
+
+    // Friendships. Document id = <uidA>_<uidB> (sorted). Only the person who RECEIVED
+    // a request can create the friendship (the request must exist), either side can delete it.
+    match /friendships/{fid} {
+      function other(users) { return users[0] == request.auth.uid ? users[1] : users[0]; }
+      allow read, delete: if request.auth != null && request.auth.uid in resource.data.users;
+      allow create, update: if request.auth != null
+                            && request.resource.data.users is list
+                            && request.resource.data.users.size() == 2
+                            && request.auth.uid in request.resource.data.users
+                            && fid == request.resource.data.users[0] + '_' + request.resource.data.users[1]
+                            && exists(/databases/$(database)/documents/requests/$(request.auth.uid + '_' + other(request.resource.data.users)));
+    }
+
+
+    // Gifts are created by a sender who is already friends with the recipient.
+    // Only the recipient may mark a pending gift as claimed.
+    match /gifts/{giftId} {
+      allow read: if request.auth != null
+                  && (request.auth.uid == resource.data.from || request.auth.uid == resource.data.to);
+      allow create: if request.auth != null
+                    && request.resource.data.from == request.auth.uid
+                    && request.resource.data.to is string
+                    && request.resource.data.to != request.auth.uid
+                    && request.resource.data.kind in ['gem', 'gold']
+                    && request.resource.data.amount is int
+                    && request.resource.data.amount >= 1
+                    && request.resource.data.amount <= 100000
+                    && request.resource.data.status == 'pending'
+                    && exists(/databases/$(database)/documents/friendships/$(request.auth.uid < request.resource.data.to
+                       ? request.auth.uid + '_' + request.resource.data.to
+                       : request.resource.data.to + '_' + request.auth.uid));
+      allow update: if request.auth != null
+                    && request.auth.uid == resource.data.to
+                    && resource.data.status == 'pending'
+                    && request.resource.data.status == 'claimed'
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'claimedAt']);
+      allow delete: if request.auth != null && request.auth.uid == resource.data.from;
+    }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}

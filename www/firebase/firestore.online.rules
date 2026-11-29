@@ -1,0 +1,13 @@
+// ADD these blocks inside "match /databases/{database}/documents { ... }" of the existing firestore.rules
+// (keep the existing users/profiles/codes/requests/friendships/gifts rules).
+// Clients can read their own online documents but NEVER write them: only Cloud Functions (Admin SDK) can.
+
+match /matchmaking_queue/{uid} { allow read: if request.auth != null && request.auth.uid == uid; allow write: if false; }
+match /rooms/{code} {
+  allow read: if request.auth != null && request.auth.uid in resource.data.memberUids;   // keep a memberUids[] copy in the room doc
+  allow write: if false;
+}
+match /matches/{id} { allow read: if request.auth != null && request.auth.uid in resource.data.uids; allow write: if false; }
+match /invites/{id} { allow read: if request.auth != null && (request.auth.uid == resource.data.to || request.auth.uid == resource.data.from.uid); allow write: if false; }
+match /playerStats/{uid} { allow read: if request.auth != null; allow write: if false; }
+match /playerStats/{uid}/history/{h} { allow read: if request.auth != null && request.auth.uid == uid; allow write: if false; }

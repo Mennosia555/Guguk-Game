@@ -1,0 +1,16 @@
+name = "guguk-game-auth"
+main = "cloudflare/worker.js"
+compatibility_date = "2026-11-29"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "MATCHMAKER"
+class_name = "GugukMatchmaker"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GugukMatchmaker"]
+
+[vars]
+FIREBASE_API_KEY = "AIzaSyCpmfK63LvqNa0M8Nfig9BFhReIPRIkhKM"
+APINATOR_APP_KEY = "app_7b7e843d8e86520ba48e2e08ee6ca53108a8992f"
